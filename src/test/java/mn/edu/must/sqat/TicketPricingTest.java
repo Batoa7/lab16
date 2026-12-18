@@ -123,4 +123,16 @@ class TicketPricingTest {
     void finalPriceInvalidAgeThrows() {
         assertThrows(IllegalArgumentException.class, () -> tp.finalPrice(121, false, 1));
     }
+
+    // ---------- PR #2: амралтын өдрийн нэмэгдлийн ЯГ хэмжээ ----------
+
+    @ParameterizedTest(name = "finalPrice({0}, true, 1) = {1}")
+    @CsvSource({
+        "12, 6000",
+        "30, 12000",
+        "70, 4800"
+    })
+    void weekendSurchargeIsExactlyTwentyPercent(int age, int expected) {
+        assertEquals(expected, tp.finalPrice(age, true, 1));
+    }
 }
