@@ -6,17 +6,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * ЭХЛЭЛИЙН тестүүд — ангиудын ДУНДААС авсан "аюулгүй" утгууд.
- *
- * <p>Эдгээр бүгд ногоон. Гэхдээ Лаб 9, 11-ийн сургамжийг сана:
- * хамралт өндөр, тест ногоон байлаа гээд код зөв гэсэн үг БИШ.
- * Таны ажил: спецификациас ЗААГ утгын тестүүд нэмж зөрүүг илрүүлэх.</p>
+ * Эхлэлийн 8 тест (регресс) + test-design.md-ийн төлөвлөгөөгөөр
+ * спецификациас гаргасан EP/BVA тестүүд.
  */
 class TicketPricingTest {
 
     private final TicketPricing tp = new TicketPricing();
+
+    // ---------- Эхлэлийн 8 тест (регресс болгон хадгалав) ----------
 
     @Test
     @DisplayName("basePrice: багачууд (3 нас) үнэгүй")
@@ -57,8 +59,6 @@ class TicketPricingTest {
     @Test
     @DisplayName("finalPrice: амралтын өдөр үнэ нэмэгддэг (СУЛ тест!)")
     void weekendCostsMore() {
-        // Лаб 11-ийн 'сул assert'-ын жишээ: чиглэлийг л шалгаж байна, ХЭМЖЭЭГ биш.
-        // Спецификаци яг хэд гэж хэлж байгааг тестээр шалгах нь ТАНЫ даалгавар.
         assertTrue(tp.finalPrice(30, true, 1) > tp.finalPrice(30, false, 1));
     }
 
@@ -66,5 +66,61 @@ class TicketPricingTest {
     @DisplayName("finalPrice: 10 хүний бүлэг, энгийн өдөр 8500")
     void groupDiscountWeekday() {
         assertEquals(8500, tp.finalPrice(30, false, 10));
+    }
+
+    // ---------- basePrice: EP ангиуд ба BVA зааг (T2-T9) ----------
+
+    @ParameterizedTest(name = "basePrice({0}) = {1}")
+    @CsvSource({
+        "0, 0",
+        "5, 0",
+        "6, 5000",
+        "17, 5000",
+        "18, 10000",
+        "64, 10000",
+        "65, 4000",
+        "120, 4000"
+    })
+    void basePriceAtBoundaries(int age, int expected) {
+        assertEquals(expected, tp.basePrice(age));
+    }
+
+    // ---------- basePrice: хүчингүй муж (T1, T10) ----------
+
+    @ParameterizedTest(name = "basePrice({0}) -> IllegalArgumentException")
+    @ValueSource(ints = {-1, 121})
+    void basePriceOutOfRangeThrows(int age) {
+        assertThrows(IllegalArgumentException.class, () -> tp.basePrice(age));
+    }
+
+    // ---------- finalPrice: weekend × groupSize (T12-T19) ----------
+
+    @ParameterizedTest(name = "finalPrice({0}, {1}, {2}) = {3}")
+    @CsvSource({
+        "30, false, 1, 10000",
+        "30, false, 9, 10000",
+        "30, false, 10, 8500",
+        "30, true, 1, 12000",
+        "12, true, 1, 6000",
+        "30, true, 10, 10200",
+        "70, true, 10, 4080",
+        "3, true, 10, 0"
+    })
+    void finalPriceCombinations(int age, boolean weekend, int groupSize, int expected) {
+        assertEquals(expected, tp.finalPrice(age, weekend, groupSize));
+    }
+
+    // ---------- finalPrice: хүчингүй оролт (T11, T20, T21) ----------
+
+    @ParameterizedTest(name = "finalPrice(30, false, {0}) -> IllegalArgumentException")
+    @ValueSource(ints = {0, -1})
+    void finalPriceGroupBelowOneThrows(int groupSize) {
+        assertThrows(IllegalArgumentException.class, () -> tp.finalPrice(30, false, groupSize));
+    }
+
+    @Test
+    @DisplayName("finalPrice: хүчингүй нас basePrice-аас exception")
+    void finalPriceInvalidAgeThrows() {
+        assertThrows(IllegalArgumentException.class, () -> tp.finalPrice(121, false, 1));
     }
 }
